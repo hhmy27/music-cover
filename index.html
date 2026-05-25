@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Arc Vinyl Archive</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="archive-shell" aria-label="Curved album cover browser">
+      <div class="grain" aria-hidden="true"></div>
+      <div class="stage-frame" aria-hidden="true"></div>
+
+      <section class="stage">
+        <div class="masthead" aria-label="Archive status">
+          <span>Arc Vinyl Archive</span>
+          <span>30 records</span>
+        </div>
+
+        <div class="arc-layer arc-layer-top" data-lane="top" aria-label="Upper album stream"></div>
+        <div class="arc-layer arc-layer-bottom" data-lane="bottom" aria-label="Lower album stream"></div>
+
+        <section class="focus" aria-live="polite">
+          <div class="focus-cover">
+            <img class="focus-cover-image" src="" alt="" />
+            <div class="focus-reflection" aria-hidden="true"></div>
+          </div>
+          <div class="focus-copy">
+            <p class="focus-kicker">Now selected</p>
+            <h1 class="focus-title"></h1>
+            <p class="focus-artist"></p>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <script src="script.js"></script>
+  </body>
+</html>
