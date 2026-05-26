@@ -160,8 +160,12 @@ const focusImage = document.querySelector(".focus-cover-image");
 const focusTitle = document.querySelector(".focus-title");
 const focusArtist = document.querySelector(".focus-artist");
 const focusReflection = document.querySelector(".focus-reflection");
+const previewTrack = document.querySelector(".preview-track");
 const playButton = document.querySelector(".play-button");
 const playLabel = document.querySelector(".play-label");
+const previewAudio = document.querySelector(".preview-audio");
+previewAudio.volume = 0.92;
+window.previewAudio = previewAudio;
 
 const lanes = [
   {
@@ -216,6 +220,75 @@ let activeFlyer = null;
 let selectedAlbum = albums[0];
 let lastTime = performance.now();
 let previewPlaying = false;
+let previewTransitioning = false;
+let audioFadeFrame = 0;
+let audioFadeToken = 0;
+let previewSession = 0;
+let selectionTransitionId = 0;
+
+const PREVIEW_VOLUME = 0.92;
+const DUCKED_VOLUME = 0.12;
+const PREVIEW_DUCK_MS = 460;
+const PREVIEW_FADE_IN_MS = 820;
+const FOCUS_SWAP_DELAY_MS = 510;
+
+function getCurrentPreview() {
+  return window.ALBUM_PREVIEWS?.[selectedAlbum.file] || null;
+}
+
+function easeInOutCubic(progress) {
+  return progress < 0.5 ? 4 * progress * progress * progress : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+}
+
+function fadePreviewVolume(targetVolume, duration = 520) {
+  const token = ++audioFadeToken;
+  const initialVolume = previewAudio.volume;
+  const start = performance.now();
+
+  if (audioFadeFrame) {
+    cancelAnimationFrame(audioFadeFrame);
+  }
+
+  return new Promise((resolve) => {
+    function step(now) {
+      if (token !== audioFadeToken) {
+        resolve(false);
+        return;
+      }
+
+      const progress = Math.min(1, (now - start) / duration);
+      const eased = easeInOutCubic(progress);
+      previewAudio.volume = initialVolume + (targetVolume - initialVolume) * eased;
+      previewAudio.dataset.volume = previewAudio.volume.toFixed(2);
+
+      if (progress < 1) {
+        audioFadeFrame = requestAnimationFrame(step);
+        return;
+      }
+
+      resolve(true);
+    }
+
+    audioFadeFrame = requestAnimationFrame(step);
+  });
+}
+
+function setPreviewTransitioning(nextTransitioning) {
+  previewTransitioning = nextTransitioning;
+  playButton.classList.toggle("is-transitioning", previewTransitioning);
+  previewAudio.dataset.transitioning = String(previewTransitioning);
+}
+
+function duckPreviewForSelection() {
+  if (!previewPlaying || previewAudio.paused) {
+    return false;
+  }
+
+  setPreviewTransitioning(true);
+  setPreviewPlaying(true, "Switching preview");
+  fadePreviewVolume(DUCKED_VOLUME, PREVIEW_DUCK_MS);
+  return true;
+}
 
 function retryImageOnce(image, src) {
   if (image.dataset.retry === "1") {
@@ -279,13 +352,20 @@ function mountLanes() {
   });
 }
 
-function setFocusAlbum(album) {
+function setFocusAlbum(album, { transitionPreview = false } = {}) {
+  const albumChanged = selectedAlbum !== album;
+  const shouldTransitionPreview = albumChanged && previewPlaying && transitionPreview;
   selectedAlbum = album;
   focusImage.dataset.retry = "0";
   focusImage.src = album.file;
   focusImage.alt = `${album.title} album cover`;
   focusTitle.textContent = album.title;
   focusArtist.textContent = album.artist;
+  updatePreviewMeta();
+
+  if (shouldTransitionPreview) {
+    playCurrentPreview({ fromTransition: true });
+  }
 }
 
 focusImage.addEventListener("error", () => {
@@ -294,18 +374,111 @@ focusImage.addEventListener("error", () => {
   }
 });
 
-function setPreviewPlaying(nextPlaying) {
+function setPreviewPlaying(nextPlaying, label = nextPlaying ? "Pause preview" : "Play preview") {
   previewPlaying = nextPlaying;
   playButton.classList.toggle("is-playing", previewPlaying);
   playButton.setAttribute("aria-pressed", String(previewPlaying));
-  playLabel.textContent = previewPlaying ? "Pause preview" : "Play preview";
+  playLabel.textContent = label;
+  previewAudio.dataset.playing = String(previewPlaying);
+  previewAudio.dataset.label = label;
+  previewAudio.dataset.volume = previewAudio.volume.toFixed(2);
+}
+
+function updatePreviewMeta() {
+  const preview = getCurrentPreview();
+  const hasPreview = Boolean(preview?.previewUrl);
+  playButton.disabled = !hasPreview;
+  previewTrack.textContent = hasPreview ? `Preview: ${preview.trackName}` : "Preview unavailable";
+
+  if (!previewPlaying) {
+    playLabel.textContent = hasPreview ? "Play preview" : "Unavailable";
+    playButton.setAttribute("aria-pressed", "false");
+    playButton.classList.remove("is-playing");
+  }
+}
+
+function stopPreview() {
+  previewSession += 1;
+  audioFadeToken += 1;
+  setPreviewTransitioning(false);
+  previewAudio.pause();
+  previewAudio.currentTime = 0;
+  previewAudio.volume = PREVIEW_VOLUME;
+  setPreviewPlaying(false);
+  updatePreviewMeta();
+}
+
+async function playCurrentPreview({ fromTransition = false } = {}) {
+  const preview = getCurrentPreview();
+  if (!preview?.previewUrl) {
+    setPreviewTransitioning(false);
+    updatePreviewMeta();
+    return;
+  }
+
+  const session = ++previewSession;
+
+  if (previewAudio.src !== preview.previewUrl) {
+    previewAudio.src = preview.previewUrl;
+  }
+  previewAudio.dataset.track = preview.trackName;
+
+  setPreviewTransitioning(fromTransition);
+  setPreviewPlaying(true, fromTransition ? "Fading in" : "Loading preview");
+
+  try {
+    previewAudio.currentTime = 0;
+    previewAudio.volume = fromTransition ? Math.min(previewAudio.volume, DUCKED_VOLUME) : 0;
+    await previewAudio.play();
+    setPreviewPlaying(true, fromTransition ? "Fading in" : "Pause preview");
+    previewAudio.dataset.src = preview.previewUrl;
+    const fadeCompleted = await fadePreviewVolume(PREVIEW_VOLUME, fromTransition ? PREVIEW_FADE_IN_MS : 620);
+
+    if (session === previewSession && fadeCompleted) {
+      setPreviewTransitioning(false);
+      setPreviewPlaying(true);
+    }
+  } catch (error) {
+    if (session !== previewSession) {
+      return;
+    }
+
+    previewAudio.volume = PREVIEW_VOLUME;
+    setPreviewTransitioning(false);
+    setPreviewPlaying(false, "Try again");
+    playButton.classList.remove("is-playing");
+  }
 }
 
 playButton.addEventListener("click", () => {
-  setPreviewPlaying(!previewPlaying);
+  if (previewPlaying) {
+    stopPreview();
+    return;
+  }
+
+  playCurrentPreview();
+});
+
+previewAudio.addEventListener("ended", () => {
+  previewSession += 1;
+  setPreviewTransitioning(false);
+  previewAudio.volume = PREVIEW_VOLUME;
+  previewAudio.dataset.volume = previewAudio.volume.toFixed(2);
+  setPreviewPlaying(false);
+  updatePreviewMeta();
+});
+
+previewAudio.addEventListener("error", () => {
+  previewSession += 1;
+  setPreviewTransitioning(false);
+  setPreviewPlaying(false, "Preview unavailable");
+  playButton.classList.remove("is-playing");
 });
 
 function selectAlbum(album, sourceImage, card) {
+  const shouldTransitionPreview = selectedAlbum !== album && duckPreviewForSelection();
+  const transitionId = ++selectionTransitionId;
+
   if (activeFlyer) {
     activeFlyer.remove();
     activeFlyer = null;
@@ -315,7 +488,7 @@ function selectAlbum(album, sourceImage, card) {
   const to = focusImage.getBoundingClientRect();
 
   if (prefersReducedMotion || from.width === 0 || to.width === 0) {
-    setFocusAlbum(album);
+    setFocusAlbum(album, { transitionPreview: shouldTransitionPreview });
     return;
   }
 
@@ -361,12 +534,18 @@ function selectAlbum(album, sourceImage, card) {
     },
   );
 
-  window.setTimeout(() => setFocusAlbum(album), 510);
+  window.setTimeout(() => {
+    if (transitionId === selectionTransitionId) {
+      setFocusAlbum(album, { transitionPreview: shouldTransitionPreview });
+    }
+  }, FOCUS_SWAP_DELAY_MS);
 
   animation.onfinish = () => {
     flyer.remove();
-    activeFlyer = null;
-    focus.classList.remove("is-swapping");
+    if (activeFlyer === flyer) {
+      activeFlyer = null;
+      focus.classList.remove("is-swapping");
+    }
   };
 }
 
@@ -507,7 +686,8 @@ window.addEventListener("keydown", (event) => {
     event.key === "ArrowRight"
       ? (currentIndex + 1) % albums.length
       : (currentIndex - 1 + albums.length) % albums.length;
-  setFocusAlbum(albums[nextIndex]);
+  const shouldTransitionPreview = duckPreviewForSelection();
+  setFocusAlbum(albums[nextIndex], { transitionPreview: shouldTransitionPreview });
 });
 
 mountLanes();

@@ -24,6 +24,7 @@
             <p class="focus-kicker">Now selected</p>
             <h1 class="focus-title"></h1>
             <p class="focus-artist"></p>
+            <p class="preview-track" aria-live="polite"></p>
             <button class="play-button" type="button" aria-pressed="false">
               <span class="play-icon" aria-hidden="true">
                 <span class="play-triangle"></span>
@@ -35,8 +36,10 @@
           </div>
         </section>
       </section>
+      <audio class="preview-audio" preload="none"></audio>
     </main>
 
+    <script src="album_previews.js"></script>
     <script src="script.js"></script>
   </body>
 </html>
