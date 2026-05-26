@@ -160,6 +160,8 @@ const focusImage = document.querySelector(".focus-cover-image");
 const focusTitle = document.querySelector(".focus-title");
 const focusArtist = document.querySelector(".focus-artist");
 const focusReflection = document.querySelector(".focus-reflection");
+const playButton = document.querySelector(".play-button");
+const playLabel = document.querySelector(".play-label");
 
 const lanes = [
   {
@@ -199,6 +201,7 @@ const pointer = {
   shineY: 42,
   clientX: -9999,
   clientY: -9999,
+  inFocusRange: false,
   targetTiltX: 0,
   targetTiltY: 0,
   targetTiltRx: 0,
@@ -212,6 +215,16 @@ const pointer = {
 let activeFlyer = null;
 let selectedAlbum = albums[0];
 let lastTime = performance.now();
+let previewPlaying = false;
+
+function retryImageOnce(image, src) {
+  if (image.dataset.retry === "1") {
+    return;
+  }
+
+  image.dataset.retry = "1";
+  image.src = `${src}?retry=${Date.now()}`;
+}
 
 function createCard(album, index, lane) {
   const button = document.createElement("button");
@@ -228,6 +241,7 @@ function createCard(album, index, lane) {
   image.alt = `${album.title} album cover`;
   image.loading = "eager";
   image.decoding = "async";
+  image.addEventListener("error", () => retryImageOnce(image, album.file));
 
   inner.appendChild(image);
   button.appendChild(inner);
@@ -267,11 +281,29 @@ function mountLanes() {
 
 function setFocusAlbum(album) {
   selectedAlbum = album;
+  focusImage.dataset.retry = "0";
   focusImage.src = album.file;
   focusImage.alt = `${album.title} album cover`;
   focusTitle.textContent = album.title;
   focusArtist.textContent = album.artist;
 }
+
+focusImage.addEventListener("error", () => {
+  if (selectedAlbum) {
+    retryImageOnce(focusImage, selectedAlbum.file);
+  }
+});
+
+function setPreviewPlaying(nextPlaying) {
+  previewPlaying = nextPlaying;
+  playButton.classList.toggle("is-playing", previewPlaying);
+  playButton.setAttribute("aria-pressed", String(previewPlaying));
+  playLabel.textContent = previewPlaying ? "Pause preview" : "Play preview";
+}
+
+playButton.addEventListener("click", () => {
+  setPreviewPlaying(!previewPlaying);
+});
 
 function selectAlbum(album, sourceImage, card) {
   if (activeFlyer) {
@@ -342,9 +374,9 @@ function positionCard(card, lane, width, height) {
   const travelPad = Math.max(160, width * 0.12);
   const baseCoverSize =
     width < 700
-      ? Math.min(112, Math.max(70, width * 0.18))
-      : Math.min(156, Math.max(82, width * 0.105));
-  const slotWidth = baseCoverSize * 0.88;
+      ? Math.min(172, Math.max(104, width * 0.3))
+      : Math.min(240, Math.max(128, width * 0.16));
+  const slotWidth = baseCoverSize * 0.86;
   const visibleTrack = width + travelPad * 2;
   const virtualTrack = Math.max(visibleTrack, lane.cards.length * slotWidth);
   let t = card.base + lane.offset * lane.direction;
@@ -390,6 +422,21 @@ function updateFocus() {
   focusReflection.style.setProperty("--shine-y", `${pointer.shineY}%`);
 }
 
+function updatePassiveFocusTargets(time) {
+  if (pointer.inFocusRange) {
+    return;
+  }
+
+  pointer.targetX = Math.sin(time * 0.0008) * 2.1;
+  pointer.targetY = Math.cos(time * 0.001) * 1.7;
+  pointer.targetTiltX = Math.sin(time * 0.0009) * 1.2;
+  pointer.targetTiltY = Math.cos(time * 0.00075) * 0.9;
+  pointer.targetTiltRx = Math.sin(time * 0.00095) * 0.75;
+  pointer.targetTiltRy = Math.cos(time * 0.00082) * 0.9;
+  pointer.shineX = 50 + Math.sin(time * 0.0007) * 7;
+  pointer.shineY = 42 + Math.cos(time * 0.00063) * 5;
+}
+
 function tick(time) {
   const delta = Math.min(42, time - lastTime);
   lastTime = time;
@@ -413,27 +460,41 @@ function tick(time) {
     lane.cards.forEach((card) => positionCard(card, lane, width, height));
   });
 
+  updatePassiveFocusTargets(time);
   updateFocus();
   requestAnimationFrame(tick);
 }
 
 window.addEventListener("pointermove", (event) => {
-  const nx = event.clientX / window.innerWidth - 0.5;
-  const ny = event.clientY / window.innerHeight - 0.5;
   const focusRect = focus.getBoundingClientRect();
-  const localX = Math.min(1, Math.max(-1, ((event.clientX - focusRect.left) / focusRect.width) * 2 - 1));
-  const localY = Math.min(1, Math.max(-1, ((event.clientY - focusRect.top) / focusRect.height) * 2 - 1));
+  const centerX = focusRect.left + focusRect.width / 2;
+  const centerY = focusRect.top + focusRect.height / 2;
+  const localX = (event.clientX - centerX) / (focusRect.width / 2);
+  const localY = (event.clientY - centerY) / (focusRect.height / 2);
+  const distance = Math.hypot(localX, localY);
 
   pointer.clientX = event.clientX;
   pointer.clientY = event.clientY;
-  pointer.targetX = nx * 10;
-  pointer.targetY = ny * 8;
+  pointer.inFocusRange = distance <= 1.35;
+
+  if (!pointer.inFocusRange) {
+    return;
+  }
+
+  pointer.targetX = localX * 6;
+  pointer.targetY = localY * 5;
   pointer.targetTiltX = localX * 10;
   pointer.targetTiltY = localY * 8;
   pointer.targetTiltRx = localY * -12;
   pointer.targetTiltRy = localX * 14;
   pointer.shineX = 50 + localX * 30;
   pointer.shineY = 42 + localY * 24;
+});
+
+window.addEventListener("pointerleave", () => {
+  pointer.clientX = -9999;
+  pointer.clientY = -9999;
+  pointer.inFocusRange = false;
 });
 
 window.addEventListener("keydown", (event) => {

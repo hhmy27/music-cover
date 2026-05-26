@@ -10,14 +10,8 @@
   <body>
     <main class="archive-shell" aria-label="Curved album cover browser">
       <div class="grain" aria-hidden="true"></div>
-      <div class="stage-frame" aria-hidden="true"></div>
 
       <section class="stage">
-        <div class="masthead" aria-label="Archive status">
-          <span>Arc Vinyl Archive</span>
-          <span>30 records</span>
-        </div>
-
         <div class="arc-layer arc-layer-top" data-lane="top" aria-label="Upper album stream"></div>
         <div class="arc-layer arc-layer-bottom" data-lane="bottom" aria-label="Lower album stream"></div>
 
@@ -30,6 +24,14 @@
             <p class="focus-kicker">Now selected</p>
             <h1 class="focus-title"></h1>
             <p class="focus-artist"></p>
+            <button class="play-button" type="button" aria-pressed="false">
+              <span class="play-icon" aria-hidden="true">
+                <span class="play-triangle"></span>
+                <span class="pause-bars"><i></i><i></i></span>
+              </span>
+              <span class="play-label">Play preview</span>
+              <span class="play-meter" aria-hidden="true"><i></i><i></i><i></i></span>
+            </button>
           </div>
         </section>
       </section>
