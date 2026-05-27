@@ -157,10 +157,7 @@ const bottomLayer = document.querySelector(".arc-layer-bottom");
 const focus = document.querySelector(".focus");
 const focusCover = document.querySelector(".focus-cover");
 const focusImage = document.querySelector(".focus-cover-image");
-const focusTitle = document.querySelector(".focus-title");
-const focusArtist = document.querySelector(".focus-artist");
 const focusReflection = document.querySelector(".focus-reflection");
-const previewTrack = document.querySelector(".preview-track");
 const playButton = document.querySelector(".play-button");
 const playLabel = document.querySelector(".play-label");
 const previewAudio = document.querySelector(".preview-audio");
@@ -231,9 +228,28 @@ const DUCKED_VOLUME = 0.12;
 const PREVIEW_DUCK_MS = 460;
 const PREVIEW_FADE_IN_MS = 820;
 const FOCUS_SWAP_DELAY_MS = 510;
+const caseThemes = [
+  ["#ece6d8", "#b7ab95", "#3f3830"],
+  ["#e7eef0", "#9cafb4", "#263338"],
+  ["#eee2d7", "#c09b80", "#3c2b22"],
+  ["#e9e7f2", "#9f9bb8", "#29283f"],
+  ["#e5ede5", "#91a796", "#223026"],
+  ["#f0eadf", "#b9a58d", "#342a22"],
+];
 
 function getCurrentPreview() {
   return window.ALBUM_PREVIEWS?.[selectedAlbum.file] || null;
+}
+
+function getCaseTheme(album) {
+  return caseThemes[Math.max(0, albums.indexOf(album)) % caseThemes.length];
+}
+
+function applyCaseTheme(element, album) {
+  const [light, mid, dark] = getCaseTheme(album);
+  element.style.setProperty("--case-light", light);
+  element.style.setProperty("--case-mid", mid);
+  element.style.setProperty("--case-dark", dark);
 }
 
 function easeInOutCubic(progress) {
@@ -308,6 +324,7 @@ function createCard(album, index, lane) {
 
   const inner = document.createElement("span");
   inner.className = "album-card-inner";
+  applyCaseTheme(inner, album);
 
   const image = document.createElement("img");
   image.src = album.file;
@@ -316,7 +333,20 @@ function createCard(album, index, lane) {
   image.decoding = "async";
   image.addEventListener("error", () => retryImageOnce(image, album.file));
 
-  inner.appendChild(image);
+  const face = document.createElement("span");
+  face.className = "album-box-face";
+  face.appendChild(image);
+
+  const back = document.createElement("span");
+  back.className = "album-box-back";
+
+  const leftEdge = document.createElement("span");
+  leftEdge.className = "album-box-spine album-box-spine-left";
+
+  const rightEdge = document.createElement("span");
+  rightEdge.className = "album-box-spine album-box-spine-right";
+
+  inner.append(back, leftEdge, rightEdge, face);
   button.appendChild(inner);
 
   const card = {
@@ -359,8 +389,7 @@ function setFocusAlbum(album, { transitionPreview = false } = {}) {
   focusImage.dataset.retry = "0";
   focusImage.src = album.file;
   focusImage.alt = `${album.title} album cover`;
-  focusTitle.textContent = album.title;
-  focusArtist.textContent = album.artist;
+  applyCaseTheme(focusCover, album);
   updatePreviewMeta();
 
   if (shouldTransitionPreview) {
@@ -388,7 +417,6 @@ function updatePreviewMeta() {
   const preview = getCurrentPreview();
   const hasPreview = Boolean(preview?.previewUrl);
   playButton.disabled = !hasPreview;
-  previewTrack.textContent = hasPreview ? `Preview: ${preview.trackName}` : "Preview unavailable";
 
   if (!previewPlaying) {
     playLabel.textContent = hasPreview ? "Play preview" : "Unavailable";
@@ -550,10 +578,11 @@ function selectAlbum(album, sourceImage, card) {
 }
 
 function positionCard(card, lane, width, height) {
-  const travelPad = Math.max(160, width * 0.12);
+  const isMobile = width < 700;
+  const travelPad = isMobile ? Math.max(118, width * 0.18) : Math.max(160, width * 0.12);
   const baseCoverSize =
-    width < 700
-      ? Math.min(172, Math.max(104, width * 0.3))
+    isMobile
+      ? Math.min(128, Math.max(88, width * 0.25))
       : Math.min(240, Math.max(128, width * 0.16));
   const slotWidth = baseCoverSize * 0.86;
   const visibleTrack = width + travelPad * 2;
@@ -565,8 +594,8 @@ function positionCard(card, lane, width, height) {
   const screenT = Math.min(1, Math.max(0, (x + travelPad) / visibleTrack));
   const arc = Math.sin(Math.PI * screenT);
   const curveDirection = lane.name === "top" ? 1 : -1;
-  const baseY = lane.name === "top" ? height * -0.12 : height * 1.12;
-  const amplitude = height * 0.285;
+  const baseY = lane.name === "top" ? height * (isMobile ? -0.18 : -0.12) : height * (isMobile ? 1.18 : 1.12);
+  const amplitude = height * (isMobile ? 0.26 : 0.285);
   const y = baseY + curveDirection * arc * amplitude + card.lift;
 
   const dy = curveDirection * amplitude * Math.PI * Math.cos(Math.PI * screenT);
@@ -576,9 +605,13 @@ function positionCard(card, lane, width, height) {
   card.hover += ((card.isPointed ? 1 : 0) - card.hover) * 0.16;
   const scale = 1 + card.hover * 0.12;
   const lift = card.hover * -18;
+  const caseYaw = (0.5 - screenT) * 28 + card.hover * (screenT < 0.5 ? 7 : -7);
+  const casePitch = (lane.name === "top" ? -1 : 1) * (1.2 + arc * 2.1);
 
   card.currentRotation = rotation;
   card.el.classList.toggle("is-hovered", card.hover > 0.35);
+  card.el.style.setProperty("--case-yaw", `${caseYaw}deg`);
+  card.el.style.setProperty("--case-pitch", `${casePitch}deg`);
   card.el.style.zIndex = String(20 + Math.round(screenT * 120) + (card.hover > 0.02 ? 180 : 0));
   card.el.style.transform = `translate3d(${x}px, ${y + lift}px, 0) translate(-50%, -50%) rotate(${rotation}deg) scale(${scale})`;
 }
@@ -648,13 +681,15 @@ window.addEventListener("pointermove", (event) => {
   const focusRect = focus.getBoundingClientRect();
   const centerX = focusRect.left + focusRect.width / 2;
   const centerY = focusRect.top + focusRect.height / 2;
-  const localX = (event.clientX - centerX) / (focusRect.width / 2);
-  const localY = (event.clientY - centerY) / (focusRect.height / 2);
-  const distance = Math.hypot(localX, localY);
+  const rawLocalX = (event.clientX - centerX) / (focusRect.width / 2);
+  const rawLocalY = (event.clientY - centerY) / (focusRect.height / 2);
+  const localX = Math.min(1, Math.max(-1, rawLocalX));
+  const localY = Math.min(1, Math.max(-1, rawLocalY));
+  const rawDistance = Math.hypot(rawLocalX, rawLocalY);
 
   pointer.clientX = event.clientX;
   pointer.clientY = event.clientY;
-  pointer.inFocusRange = distance <= 1.35;
+  pointer.inFocusRange = rawDistance <= 2.25;
 
   if (!pointer.inFocusRange) {
     return;
@@ -664,8 +699,8 @@ window.addEventListener("pointermove", (event) => {
   pointer.targetY = localY * 5;
   pointer.targetTiltX = localX * 10;
   pointer.targetTiltY = localY * 8;
-  pointer.targetTiltRx = localY * -12;
-  pointer.targetTiltRy = localX * 14;
+  pointer.targetTiltRx = localY * -16;
+  pointer.targetTiltRy = localX * 32;
   pointer.shineX = 50 + localX * 30;
   pointer.shineY = 42 + localY * 24;
 });

@@ -8,6 +8,9 @@
   --accent: #3f7b6f;
   --cover-size: clamp(128px, 16vw, 240px);
   --focus-size: clamp(310px, 44vmin, 500px);
+  --case-light: #ece6d8;
+  --case-mid: #b7ab95;
+  --case-dark: #3f3830;
 }
 
 * {
@@ -58,6 +61,7 @@ img {
   position: relative;
   min-height: 100dvh;
   overflow: hidden;
+  perspective: 900px;
 }
 
 .arc-layer {
@@ -86,28 +90,64 @@ img {
   background: transparent;
   cursor: pointer;
   pointer-events: auto;
+  perspective: 850px;
+  transform-style: preserve-3d;
   transform-origin: 50% 50%;
   will-change: transform;
 }
 
 .album-card-inner {
+  --case-depth: clamp(12px, 1.55vw, 22px);
+  --case-half-depth: clamp(6px, 0.775vw, 11px);
+  --case-edge-offset: 2px;
+  --case-edge-gap: 4px;
   position: relative;
+  display: block;
   width: 100%;
   height: 100%;
+  border-radius: 4px;
+  transform: rotateX(var(--case-pitch, 0deg)) rotateY(var(--case-yaw, 0deg));
+  transform-style: preserve-3d;
+  overflow: visible;
+  will-change: transform;
+}
+
+.album-box-face {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: block;
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.22);
   box-shadow:
     0 18px 34px rgba(63, 55, 41, 0.14),
     0 1px 0 rgba(255, 255, 255, 0.85) inset,
     0 0 0 1px rgba(36, 35, 31, 0.14);
+  transform: translateZ(var(--case-half-depth));
+  backface-visibility: hidden;
   overflow: hidden;
+}
+
+.album-box-back {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: 4px;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.16), transparent 34%),
+    linear-gradient(180deg, color-mix(in srgb, var(--case-mid) 42%, #ffffff 58%), color-mix(in srgb, var(--case-dark) 40%, #ffffff 60%));
+  box-shadow:
+    -8px 10px 26px rgba(42, 35, 27, 0.18),
+    0 0 0 1px rgba(36, 35, 31, 0.08) inset;
+  transform: translateZ(calc(var(--case-half-depth) * -1));
+  backface-visibility: hidden;
 }
 
 .album-card-inner::before {
   content: "";
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 5;
   pointer-events: none;
   background:
     radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.2), transparent 27%),
@@ -115,17 +155,65 @@ img {
     linear-gradient(315deg, rgba(255, 255, 255, 0.1), transparent 18%);
   mix-blend-mode: soft-light;
   opacity: 0.62;
+  border-radius: 4px;
+  transform: translateZ(calc(var(--case-half-depth) + 1px));
 }
 
 .album-card-inner::after {
   content: "";
   position: absolute;
   inset: 4px 5px auto auto;
-  z-index: 3;
+  z-index: 6;
   width: 32%;
   height: 2px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.64);
+  transform: translateZ(calc(var(--case-half-depth) + 2px));
+}
+
+.album-box-spine {
+  position: absolute;
+  pointer-events: none;
+  top: var(--case-edge-offset);
+  z-index: 1;
+  width: calc(var(--case-depth) - 1px);
+  height: calc(100% - var(--case-edge-gap));
+  overflow: hidden;
+  border-radius: 1px;
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.24), transparent 20% 72%, rgba(36, 35, 31, 0.18)),
+    linear-gradient(180deg, color-mix(in srgb, var(--case-dark) 74%, #ffffff 26%), color-mix(in srgb, var(--case-dark) 94%, #ffffff 6%));
+  opacity: 0.82;
+  backface-visibility: hidden;
+}
+
+.album-box-spine::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.24), transparent 16% 84%, rgba(36, 35, 31, 0.2)),
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0 1px, transparent 1px 7px);
+  mix-blend-mode: soft-light;
+}
+
+.album-box-spine-right {
+  left: 100%;
+  box-shadow:
+    1px 0 0 rgba(255, 255, 255, 0.18) inset,
+    8px 12px 22px rgba(39, 32, 24, 0.16);
+  transform: translateX(-50%) rotateY(90deg);
+  transform-origin: center center;
+}
+
+.album-box-spine-left {
+  right: 100%;
+  box-shadow:
+    -1px 0 0 rgba(255, 255, 255, 0.12) inset,
+    -6px 10px 20px rgba(39, 32, 24, 0.1);
+  transform: translateX(50%) rotateY(-90deg);
+  transform-origin: center center;
 }
 
 .album-card img {
@@ -142,20 +230,30 @@ img {
 }
 
 .album-card.is-hovered .album-card-inner {
+  filter: saturate(1.04);
+}
+
+.album-card.is-hovered .album-box-face {
   box-shadow:
     0 30px 64px rgba(63, 55, 41, 0.22),
     0 1px 0 rgba(255, 255, 255, 0.9) inset,
     0 0 0 1px rgba(36, 35, 31, 0.2);
 }
 
+.album-card.is-hovered .album-box-spine-right {
+  box-shadow:
+    1px 0 0 rgba(255, 255, 255, 0.18) inset,
+    14px 22px 34px rgba(39, 32, 24, 0.22);
+}
+
 .focus {
   position: fixed;
-  left: 44%;
+  left: 50%;
   top: 50%;
   z-index: 7;
   width: var(--focus-size);
   height: var(--focus-size);
-  perspective: 1000px;
+  perspective: 740px;
   transform: translate3d(calc(-50% + var(--focus-x, 0px)), calc(-50% + var(--focus-y, 0px)), 0);
   transform-style: preserve-3d;
   transition: filter 280ms ease;
@@ -167,16 +265,16 @@ img {
 }
 
 .focus-cover {
+  --focus-case-depth: clamp(38px, 6.8vmin, 68px);
+  --focus-case-half-depth: clamp(19px, 3.4vmin, 34px);
+  --focus-edge-offset: 4px;
+  --focus-edge-gap: 8px;
   position: relative;
   width: 100%;
   aspect-ratio: 1;
   border-radius: 7px;
-  overflow: hidden;
-  background: rgba(255, 255, 255, 0.28);
-  box-shadow:
-    0 44px 120px rgba(44, 38, 29, 0.26),
-    0 1px 0 rgba(255, 255, 255, 0.88) inset,
-    0 0 0 1px rgba(36, 35, 31, 0.16);
+  overflow: visible;
+  background: transparent;
   transform:
     translate3d(var(--tilt-x, 0px), var(--tilt-y, 0px), 0)
     rotateX(var(--tilt-rx, 0deg))
@@ -191,16 +289,88 @@ img {
   inset: 0;
   z-index: 3;
   pointer-events: none;
+  border-radius: 7px;
   background:
     linear-gradient(118deg, rgba(255, 255, 255, 0.58), transparent 20% 54%, rgba(255, 255, 255, 0.2) 70%, transparent),
     linear-gradient(90deg, rgba(255, 255, 255, 0.2), transparent 14%);
   mix-blend-mode: screen;
+  transform: translateZ(calc(var(--focus-case-half-depth) + 1px));
+}
+
+.focus-case-back {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: 7px;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.18), transparent 36%),
+    linear-gradient(180deg, color-mix(in srgb, var(--case-mid) 44%, #ffffff 56%), color-mix(in srgb, var(--case-dark) 42%, #ffffff 58%));
+  box-shadow:
+    -18px 24px 56px rgba(42, 35, 27, 0.18),
+    0 0 0 1px rgba(36, 35, 31, 0.08) inset;
+  transform: translateZ(calc(var(--focus-case-half-depth) * -1));
+  backface-visibility: hidden;
+}
+
+.focus-case-spine {
+  position: absolute;
+  top: var(--focus-edge-offset);
+  z-index: 1;
+  width: calc(var(--focus-case-depth) - 2px);
+  height: calc(100% - var(--focus-edge-gap));
+  border-radius: 2px;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.26), transparent 20% 72%, rgba(36, 35, 31, 0.2)),
+    linear-gradient(180deg, color-mix(in srgb, var(--case-dark) 72%, #ffffff 28%), color-mix(in srgb, var(--case-dark) 94%, #ffffff 6%));
+  opacity: 0.88;
+  backface-visibility: hidden;
+}
+
+.focus-case-spine::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.26), transparent 15% 85%, rgba(36, 35, 31, 0.2)),
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0 1px, transparent 1px 8px);
+  mix-blend-mode: soft-light;
+}
+
+.focus-case-spine-right {
+  left: 100%;
+  box-shadow:
+    1px 0 0 rgba(255, 255, 255, 0.18) inset,
+    22px 32px 54px rgba(42, 35, 27, 0.18);
+  transform: translateX(-50%) rotateY(90deg);
+  transform-origin: center center;
+}
+
+.focus-case-spine-left {
+  right: 100%;
+  box-shadow:
+    -1px 0 0 rgba(255, 255, 255, 0.14) inset,
+    -20px 30px 52px rgba(42, 35, 27, 0.13);
+  transform: translateX(50%) rotateY(-90deg);
+  transform-origin: center center;
 }
 
 .focus-cover-image {
+  position: relative;
+  z-index: 2;
   display: block;
   width: 100%;
   height: 100%;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.28);
+  box-shadow:
+    0 44px 120px rgba(44, 38, 29, 0.26),
+    0 1px 0 rgba(255, 255, 255, 0.88) inset,
+    0 0 0 1px rgba(36, 35, 31, 0.16);
+  transform: translateZ(var(--focus-case-half-depth));
+  backface-visibility: hidden;
   object-fit: cover;
 }
 
@@ -209,54 +379,20 @@ img {
   inset: 0;
   z-index: 4;
   pointer-events: none;
+  border-radius: 7px;
   background: radial-gradient(circle at var(--shine-x, 50%) var(--shine-y, 42%), rgba(255, 255, 255, 0.34), transparent 34%);
   mix-blend-mode: overlay;
+  transform: translateZ(calc(var(--focus-case-half-depth) + 2px));
 }
 
 .focus-copy {
   position: absolute;
-  left: calc(100% + clamp(18px, 3vw, 42px));
-  top: 50%;
-  width: min(30vw, 430px);
+  left: 50%;
+  top: calc(100% + clamp(24px, 4.5vh, 40px));
+  width: max-content;
   margin: 0;
-  transform: translateY(-50%);
-  text-align: left;
-  text-wrap: balance;
-}
-
-.focus-kicker {
-  margin: 0 0 10px;
-  color: var(--accent);
-  font-size: clamp(11px, 1.1vw, 13px);
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.focus-title {
-  margin: 0;
-  color: var(--ink);
-  font-size: clamp(32px, 4.8vw, 60px);
-  font-weight: 800;
-  line-height: 0.98;
-  letter-spacing: 0;
-}
-
-.focus-artist {
-  margin: 14px 0 0;
-  color: var(--muted);
-  font-size: clamp(16px, 1.8vw, 22px);
-  font-weight: 600;
-}
-
-.preview-track {
-  min-height: 1.35em;
-  margin: 10px 0 0;
-  color: rgba(36, 35, 31, 0.52);
-  font-size: clamp(12px, 1.2vw, 14px);
-  font-weight: 800;
-  line-height: 1.35;
-  letter-spacing: 0;
+  transform: translateX(-50%);
+  text-align: center;
 }
 
 .preview-audio {
@@ -268,7 +404,7 @@ img {
   align-items: center;
   gap: 12px;
   min-height: 50px;
-  margin-top: 26px;
+  margin-top: 0;
   padding: 9px 17px 9px 9px;
   border: 1px solid rgba(36, 35, 31, 0.14);
   border-radius: 999px;
@@ -447,8 +583,8 @@ img {
 
 @media (max-width: 700px) {
   :root {
-    --cover-size: clamp(104px, 30vw, 172px);
-    --focus-size: clamp(232px, 64vw, 340px);
+    --cover-size: clamp(88px, 25vw, 128px);
+    --focus-size: clamp(220px, 58vw, 300px);
   }
 
   .focus {
@@ -459,14 +595,14 @@ img {
 
   .focus-copy {
     left: 50%;
-    top: calc(100% + 16px);
-    width: min(78vw, 320px);
+    top: calc(100% + 22px);
+    width: max-content;
     transform: translateX(-50%);
     text-align: center;
   }
 
   .play-button {
-    margin-top: 16px;
+    margin-top: 0;
   }
 }
 

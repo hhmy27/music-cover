@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Arc Vinyl Archive</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="styles.css?v=mobile-arc-1" />
   </head>
   <body>
     <main class="archive-shell" aria-label="Curved album cover browser">
@@ -17,14 +17,13 @@
 
         <section class="focus" aria-live="polite">
           <div class="focus-cover">
+            <span class="focus-case-back" aria-hidden="true"></span>
+            <span class="focus-case-spine focus-case-spine-left" aria-hidden="true"></span>
+            <span class="focus-case-spine focus-case-spine-right" aria-hidden="true"></span>
             <img class="focus-cover-image" src="" alt="" />
             <div class="focus-reflection" aria-hidden="true"></div>
           </div>
           <div class="focus-copy">
-            <p class="focus-kicker">Now selected</p>
-            <h1 class="focus-title"></h1>
-            <p class="focus-artist"></p>
-            <p class="preview-track" aria-live="polite"></p>
             <button class="play-button" type="button" aria-pressed="false">
               <span class="play-icon" aria-hidden="true">
                 <span class="play-triangle"></span>
@@ -39,7 +38,7 @@
       <audio class="preview-audio" preload="none"></audio>
     </main>
 
-    <script src="album_previews.js"></script>
-    <script src="script.js"></script>
+    <script src="album_previews.js?v=mobile-arc-1"></script>
+    <script src="script.js?v=mobile-arc-1"></script>
   </body>
 </html>
